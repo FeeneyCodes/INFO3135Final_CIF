@@ -11,6 +11,36 @@
 #include <vector>
 #include <map>
 
+struct sChemCompound
+{
+	std::string formula;
+	double weight = 0.0;
+	std::string id;			// e.g. ALA
+	std::string name;		// e.g. ALANINE
+};
+
+struct sAtom
+{
+	unsigned int id = 0;
+	// Periodic table symbol: "C" for carbom, "N" for nitrogen, etc.
+	std::string symbol;	
+	double positionX = 0.0;
+	double positionY = 0.0;
+	double positionZ = 0.0;
+};
+
+struct sAminoAcid
+{
+	std::string id;
+	std::vector<sAtom> vecAtoms;
+	// The location on the connected chain of Amino Acids
+	unsigned int sequenceID = 0;
+	// The other amino acids bound to this one
+	// The sequenceIDs of any connected Amino Acids (often just two)
+	std::vector<int> vecConnectedAminoAcidIndexes;
+};
+
+
 class cCIFLoader
 {
 public:
@@ -22,6 +52,25 @@ public:
 	std::string getDataBlockHeader(bool bStrip_data_prefix = true);
 
 	std::string getLastError(bool bAndClear = true);
+
+	// *************************************************************************
+	// This gets information about the protien 
+	// (returns number of compounds found or zero (0) for none)
+	size_t getChemCompoundList(std::vector<sChemCompound>& vecChemCompounds);
+	// e.g. returns "ALANINE" from "ALA" (returns empty string if not found)
+	std::string getChemCompoundNameFromID(std::string idToFind);
+	// e.g. returns "ALA" from "ALANINE" (returns empty string if not found)
+	std::string getChemCompoundIDFromName(std::string nameToFind);
+
+	// Gets information of all the atoms in the molecule
+	// (returns number of atoms found or zero (0) for none
+	size_t getAtomList(std::vector<sAtom>& vecAtoms);
+	
+	// Gets information of all the amino acids in molecule
+	// (returns number found or zero (0) for none)
+	size_t getAminoAcidList(std::vector<sAminoAcid>& vecAminoAcids);
+
+	// *************************************************************************
 
 private:
 	std::string m_BasePathWithSlash;
@@ -52,8 +101,9 @@ private:
 	{
 		std::string name;
 		bool bIsLoop = false;
+		int numColumns = -1;	// Valid only if it's a "loop_"
 		std::vector<std::string> vecColumnNames;
-		std::vector<sToken> vecData;
+		std::vector<std::vector<sToken>> vecData;
 		// Raw lines from file
 		std::vector<std::string> vecFileLines;
 		// Same, but tokenized
@@ -67,7 +117,15 @@ private:
 	std::vector<sCategory> m_vecCategories;
 	// Same as above, but indexed by category name
 	std::map< /*category*/ std::string , 
-	          /*details*/  sCategory > m_mapCatagories;
+	          /*details*/  sCategory > m_map_Name_to_Catagories;
+
+	bool m_LoadChemCompounds(void);
+	std::vector<sChemCompound> m_vecChemCompounds;
+
+
+	bool m_ScanAminoAcidsFromAtomList(void);
+	std::vector<sAminoAcid> m_vecAminoAcids;
+	std::vector<sAtom> m_vecAtoms;
 
 	std::vector<std::string> m_vecErrors;
 };

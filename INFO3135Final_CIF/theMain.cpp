@@ -15,9 +15,50 @@ int main(int argc, char* argv[])
 
 
 
+	// Please replace the code below with your code. 
 
 
 
+	// ***********************************************************************
+	// Getting some data out of this thing
+	std::vector<sAminoAcid> vecAminoAcids;
+	size_t numAAs = pCIF->getAminoAcidList(vecAminoAcids);
+	std::cout << "There are " << vecAminoAcids.size() << " amino acids in this molecule\n" << std::endl;
+
+
+
+	std::vector<sAtom> vecAtoms;
+	size_t numAtoms = pCIF->getAtomList(vecAtoms);
+	std::cout << "There are " << vecAtoms.size() << " atoms in this molecule\n" << std::endl;
+
+	std::cout << "Here's the details of the first few amino acids:\n" << std::endl;
+
+	for (size_t AAindex = 0; AAindex < 5; AAindex++)
+	{
+		sAminoAcid& curAA = vecAminoAcids[AAindex];
+
+		std::cout
+			<< curAA.id
+			<< " (or " << pCIF->getChemCompoundNameFromID(curAA.id) << ") "
+			" is at location " << curAA.sequenceID 
+			<< " with the following atoms:" << std::endl;
+		for (sAtom curAtom : curAA.vecAtoms)
+		{
+			std::cout << "\t"
+				<< curAtom.id << ":" << curAtom.symbol
+				<< " @ " << curAtom.positionX << ", " << curAtom.positionY << ", " << curAtom.positionZ << std::endl;
+		}
+
+		std::cout << "\tThis Amino acid is connected to the following Amino Acids in the molecule:" << std::endl;
+		for (int sequenceID : curAA.vecConnectedAminoAcidIndexes)
+		{
+			std::cout << "\t\t" << "sequenceID: " << sequenceID << std::endl;
+		}
+
+		std::cout << std::endl;
+	}//for (size_t AAindex
+
+	// ***********************************************************************
 
 
 
