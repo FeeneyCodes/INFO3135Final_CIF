@@ -11,11 +11,28 @@
 #include <vector>
 #include <map>
 
+struct sPosition
+{
+	sPosition() {
+		this->x = this->y = this->z = 0.0;
+	};
+	sPosition(double init)	{
+		this->x = this->y = this->z = init;
+	}
+	sPosition(double initX, double initY, double initZ)	{
+		this->x = initX;	this->y = initY;	this->z = initZ;
+	}
+	double x = 0.0;
+	double y = 0.0;
+	double z = 0.0;
+};
+
 struct sChemCompound
 {
 	std::string formula;
 	// If formula is "C3 H7 N O2"
 	// map contains {"C",3}{"H",7"}{"N",1}{"O",2}
+	// Note: this is the UN-bound compounds
 	std::map<std::string /*atom*/, unsigned int /*count*/> mapAtomCount;
 	double weight = 0.0;
 	std::string id;			// e.g. ALA
@@ -30,9 +47,7 @@ struct sAtom
 	int id = -1;
 	// Periodic table symbol: "C" for carbom, "N" for nitrogen, etc.
 	std::string symbol;	
-	double positionX = 0.0;
-	double positionY = 0.0;
-	double positionZ = 0.0;
+	sPosition positionXYZ;
 };
 
 struct sAminoAcid
@@ -44,6 +59,12 @@ struct sAminoAcid
 	// The other amino acids bound to this one
 	// The sequenceIDs of any connected Amino Acids (often just two)
 	std::vector<int> vecConnectedAminoAcidIndexes;
+	// Returns the average position of any tracked atoms
+	// Approximately where the amino acid is in space
+	sPosition getAveragedLocation(bool bRecalculate = false);
+	// Average position of all atoms
+private:
+	sPosition m_averagePosition;
 };
 
 

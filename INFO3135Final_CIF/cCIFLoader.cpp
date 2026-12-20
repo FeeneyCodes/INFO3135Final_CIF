@@ -46,6 +46,32 @@ void cCIFLoader::sToken::processStringType(void)
 	return;
 }
 
+sPosition sAminoAcid::getAveragedLocation(bool bRecalculate /*=false*/)
+{
+	if (bRecalculate)
+	{
+		// Go through all the atoms and get the average XYZ position
+		this->m_averagePosition = sPosition(0.0);
+
+		unsigned int totalAtomsTracked = 0;
+		for (sAtom curAtom : this->vecAtoms)
+		{
+			// Does this atom have locations saved?
+			if (curAtom.id > 0)
+			{
+				totalAtomsTracked++;
+				this->m_averagePosition.x += curAtom.positionXYZ.x;
+				this->m_averagePosition.y += curAtom.positionXYZ.y;
+				this->m_averagePosition.z += curAtom.positionXYZ.z;
+			}
+		}
+		this->m_averagePosition.x /= (double)totalAtomsTracked;
+		this->m_averagePosition.y /= (double)totalAtomsTracked;
+		this->m_averagePosition.z /= (double)totalAtomsTracked;
+	}
+	return this->m_averagePosition;
+}
+
 bool cCIFLoader::Load_CIF_File(std::string fileName)
 {
 	std::string fileWithPath = this->m_BasePathWithSlash + fileName;
@@ -261,6 +287,13 @@ bool cCIFLoader::Load_CIF_File(std::string fileName)
 
 	this->m_AddHydrogensToAminoAcids();
 
+	// Calculate average position of each amino acid
+	for (sAminoAcid& curAA : this->m_vecAminoAcids)
+	{
+		// Force recalculation
+		curAA.getAveragedLocation(true);
+	}
+
 	return true;
 }
 
@@ -387,9 +420,9 @@ bool cCIFLoader::m_ScanAminoAcidsFromAtomList(void)
 		sAtom curAtom;
 		curAtom.symbol = itCurAtom->at(2).strValue;
 		curAtom.id = itCurAtom->at(1).iValue;
-		curAtom.positionX = itCurAtom->at(10).dValue;
-		curAtom.positionY = itCurAtom->at(11).dValue;
-		curAtom.positionZ = itCurAtom->at(12).dValue;
+		curAtom.positionXYZ.x = itCurAtom->at(10).dValue;
+		curAtom.positionXYZ.y = itCurAtom->at(11).dValue;
+		curAtom.positionXYZ.z = itCurAtom->at(12).dValue;
 		// Add atom
 		this->m_vecAtoms.push_back(curAtom);
 		// Add atom to Amino Acid

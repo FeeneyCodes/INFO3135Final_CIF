@@ -46,7 +46,7 @@ int main(int argc, char* argv[])
 		{
 			std::cout << "\t"
 				<< curAtom.id << ":" << curAtom.symbol
-				<< " @ " << curAtom.positionX << ", " << curAtom.positionY << ", " << curAtom.positionZ << std::endl;
+				<< " @ " << curAtom.positionXYZ.x << ", " << curAtom.positionXYZ.y << ", " << curAtom.positionXYZ.z << std::endl;
 		}
 
 		std::cout << "\tThis Amino acid is connected to the following Amino Acids in the molecule:" << std::endl;
