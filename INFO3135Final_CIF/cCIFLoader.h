@@ -14,14 +14,20 @@
 struct sChemCompound
 {
 	std::string formula;
+	// If formula is "C3 H7 N O2"
+	// map contains {"C",3}{"H",7"}{"N",1}{"O",2}
+	std::map<std::string /*atom*/, unsigned int /*count*/> mapAtomCount;
 	double weight = 0.0;
 	std::string id;			// e.g. ALA
 	std::string name;		// e.g. ALANINE
+	std::string type;		// e.g. "L-PEPTIDE LINKING" 
 };
 
 struct sAtom
 {
-	unsigned int id = 0;
+	// -1 means they are not in the crystal, so have no locations stored
+	// Like Hydrogen (H) isn't tracked in the crystal
+	int id = -1;
 	// Periodic table symbol: "C" for carbom, "N" for nitrogen, etc.
 	std::string symbol;	
 	double positionX = 0.0;
@@ -121,11 +127,18 @@ private:
 
 	bool m_LoadChemCompounds(void);
 	std::vector<sChemCompound> m_vecChemCompounds;
+	bool m_FindChemCompound(std::string strCompoundID, sChemCompound& foundCompound);
 
 
 	bool m_ScanAminoAcidsFromAtomList(void);
 	std::vector<sAminoAcid> m_vecAminoAcids;
 	std::vector<sAtom> m_vecAtoms;
+
+	bool m_AddHydrogensToAminoAcids(void);
+	// Parses the _chem_comp formula, retuning number of atoms
+	// "C6 H15 N4 O2" is for ARGININE, for example
+	// Map would contain {"C",6"}{"H",15}{"N",4}{"O",2}
+	bool m_ParseChemCompFormula(std::string theFormula, std::map<std::string /*atom*/, unsigned int /*count*/>& mapAtomCount);
 
 	std::vector<std::string> m_vecErrors;
 };

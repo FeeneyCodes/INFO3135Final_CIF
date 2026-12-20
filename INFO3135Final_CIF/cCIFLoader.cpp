@@ -3,6 +3,7 @@
 #include <sstream>
 #include <iomanip>
 #include <stdlib.h>
+#include <algorithm>
 
 // Written by Michael Feeney
 // mfeeney (at) fanshawec (dot) ca
@@ -258,6 +259,8 @@ bool cCIFLoader::Load_CIF_File(std::string fileName)
 
 	this->m_ScanAminoAcidsFromAtomList();
 
+	this->m_AddHydrogensToAminoAcids();
+
 	return true;
 }
 
@@ -279,11 +282,16 @@ bool cCIFLoader::m_LoadChemCompounds(void)
 		curCC.weight = itCurCC->at(1).dValue;		// 89.093
 		curCC.id = itCurCC->at(2).strValue;			// ALA
 		curCC.name = itCurCC->at(4).strValue;		// ALANINE
+		curCC.type = itCurCC->at(6).strValue;		// "L-PEPTIDE LINKING"
+		this->m_ParseChemCompFormula(curCC.formula, curCC.mapAtomCount);
 		this->m_vecChemCompounds.push_back(curCC);
 	}
 
 	return true;
 }
+
+
+
 
 // This gets information about the protien:
 size_t cCIFLoader::getChemCompoundList(std::vector<sChemCompound>& vecChemCompounds)
@@ -431,6 +439,147 @@ std::string cCIFLoader::getChemCompoundIDFromName(std::string nameToFind)
 	// Didn't find a match
 	return "";
 }
+
+bool cCIFLoader::m_AddHydrogensToAminoAcids(void)
+{
+	if (this->m_vecChemCompounds.empty())
+	{
+		if (!this->m_LoadChemCompounds())
+		{
+			this->m_vecErrors.push_back("Can't add hydrogens to amino acids because checmical compounds can't be loaded.");
+			return false;
+		}
+	}
+	// Find the list of chemical compounds ("_chem_comp")
+	std::map<std::string, sCategory>::iterator itCC = this->m_map_Name_to_Catagories.find("_chem_comp");
+	if (itCC == this->m_map_Name_to_Catagories.end())
+	{
+		return false;
+	}
+
+	// Formula stored like this: "C3 H7 N O2"
+	// When bound to another amino acid, a water (H2O) is (usually) 
+	//  released, so there is 1 fewer oxygen and 2 fewer hydrogens
+	// Location of hydrogens isn't stored in crystal structure
+
+	for ( sAminoAcid& curAA : this->m_vecAminoAcids)
+	{
+		sChemCompound foundCompound;
+		if (this->m_FindChemCompound(curAA.id, foundCompound))
+		{
+			int numHydrogens = foundCompound.mapAtomCount["H"];
+			numHydrogens -= 2;
+			if (numHydrogens > 0)
+			{
+				class cAtomEqualPF
+				{
+				public:
+					std::string symbol;
+					cAtomEqualPF(std::string atomSymbolToFind)
+					{
+						this->symbol = atomSymbolToFind;
+					}
+					bool operator()(sAtom testAtom)
+					{
+						if (testAtom.symbol == symbol)
+						{
+							return true;
+						}
+						return false;
+					}
+				};
+
+				int numHydrogensPresent = (int)std::count_if(curAA.vecAtoms.begin(), curAA.vecAtoms.end(), cAtomEqualPF("H"));
+				// Add remaining hydrogens
+				int hydrogensToAdd = numHydrogens - numHydrogensPresent;
+				if (hydrogensToAdd > 0)
+				{
+					for (int count = 0; count < hydrogensToAdd; count++)
+					{
+						sAtom newH;
+						newH.id = -1;	// Not tracked
+						newH.symbol = "H";
+						curAA.vecAtoms.push_back(newH);
+					}
+				}//if (hydrogensToAdd > 0)
+
+			}//if (numHydrogens > 0)
+		}//for ( sAminoAcid& curAA
+		
+	}//for ( sAminoAcid& curAA
+
+
+	return true;
+}
+
+bool cCIFLoader::m_FindChemCompound(std::string strCompoundID, sChemCompound& foundCompound)
+{
+	for (sChemCompound curCC : this->m_vecChemCompounds)
+	{
+		if (curCC.id == strCompoundID)
+		{
+			//Found it
+			foundCompound = curCC;
+			return true;
+		}
+	}
+	return false;
+}
+
+
+// Parses the _chem_comp formula, retuning number of atoms
+// "C6 H15 N4 O2" is for ARGININE, for example
+// Map would contain {"C",6"}{"H",15}{"N",4}{"O",2}
+bool cCIFLoader::m_ParseChemCompFormula(std::string theFormula, std::map<std::string /*atom*/, unsigned int /*count*/>& mapAtomCount)
+{
+	std::stringstream ssFormula;
+	ssFormula << theFormula;
+	// Tokenize
+	std::vector<std::string> vecAtoms;
+	std::string curToken;
+	while (ssFormula >> curToken)
+	{
+		vecAtoms.push_back(curToken);
+	}
+
+	// https://cif-dictionaries.iucr.org/cifdic/dichtm.php?dic=mmcif_pdbx&show=_chem_comp.formula
+	// Ordering is "C" then "H", then alphabetic
+	// If no carbon, then atoms are alphabetic
+
+	for (std::string atomAndNumber : vecAtoms)
+	{
+		// Scan to first number character
+		size_t charIndex = 0;
+		for (; charIndex != atomAndNumber.size(); charIndex++)
+		{
+			char curChar = atomAndNumber[charIndex];
+			if (isdigit(curChar))
+			{
+				// Found a number
+				break;
+			}
+		}
+
+		// Did we find a number? (is charIndex inside the string?)
+		if (charIndex >= atomAndNumber.size())
+		{
+			// No, so it's just the atom symbol
+			// Which means it just one atom
+			mapAtomCount[atomAndNumber] = 1;
+		}
+		else
+		{
+			// It's an atom AND a number
+			std::string atomSymbol = atomAndNumber.substr(0, charIndex);
+			std::string numAtoms = atomAndNumber.substr(charIndex, atomAndNumber.size());
+
+			mapAtomCount[atomSymbol] = atoi(numAtoms.c_str());
+		}
+	}//for (std::string atomAndNumber : vecAtoms)
+
+	return true;
+}
+
 
 std::string cCIFLoader::getDataBlockHeader(bool bStrip_data_prefix /*=true*/)
 {
